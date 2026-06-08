@@ -55,3 +55,27 @@ test('handles negative unix seconds (pre-1970)', () => {
   assert.equal(r.iso, '1969-12-31T00:00:00.000Z');
   assert.equal(r.year, 1969);
 });
+
+test('large-magnitude negative numbers are treated as milliseconds', () => {
+  // -2208988800000 ms = 1900-01-01T00:00:00Z. Magnitude >= 1e11, so it must
+  // be read as ms, not multiplied by 1000.
+  const r = convert(-2208988800000);
+  assert.equal(r.iso, '1900-01-01T00:00:00.000Z');
+  assert.equal(r.year, 1900);
+  assert.equal(r.unix_ms, -2208988800000);
+});
+
+test('rejects non-finite numbers', () => {
+  assert.throws(() => convert(NaN));
+  assert.throws(() => convert(Infinity));
+  assert.throws(() => convert(-Infinity));
+});
+
+test('rejects inputs that are neither string nor number', () => {
+  // @ts-expect-error: exercising runtime guard against bad input types.
+  assert.throws(() => convert(true));
+  // @ts-expect-error: exercising runtime guard against bad input types.
+  assert.throws(() => convert(null));
+  // @ts-expect-error: exercising runtime guard against bad input types.
+  assert.throws(() => convert({}));
+});

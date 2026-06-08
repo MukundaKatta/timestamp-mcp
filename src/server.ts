@@ -6,7 +6,7 @@ import {
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
 
 export interface Converted {
@@ -25,17 +25,22 @@ export interface Converted {
 export function convert(input: string | number): Converted {
   let d: Date;
   if (typeof input === 'number') {
-    // Heuristic: < 10^11 = unix seconds (anything before year 5138), else ms.
-    d = new Date(input < 1e11 ? input * 1000 : input);
-  } else {
+    if (!Number.isFinite(input)) {
+      throw new Error(`unparseable input: ${JSON.stringify(input)}`);
+    }
+    // Heuristic: |n| < 10^11 = unix seconds (anything before year 5138), else ms.
+    d = new Date(Math.abs(input) < 1e11 ? input * 1000 : input);
+  } else if (typeof input === 'string') {
     // Strings: try numeric first (digits only), else Date.parse.
     const trimmed = input.trim();
     if (/^-?\d+$/.test(trimmed)) {
       const n = Number(trimmed);
-      d = new Date(n < 1e11 ? n * 1000 : n);
+      d = new Date(Math.abs(n) < 1e11 ? n * 1000 : n);
     } else {
       d = new Date(trimmed);
     }
+  } else {
+    throw new Error(`unparseable input: ${JSON.stringify(input)}`);
   }
   if (Number.isNaN(d.getTime())) {
     throw new Error(`unparseable input: ${JSON.stringify(input)}`);
@@ -82,8 +87,8 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const { name, arguments: args } = req.params;
   try {
     if (name !== 'convert') return errorResult('unknown tool: ' + name);
-    const a = args as unknown as { input: string | number };
-    return jsonResult(convert(a.input));
+    const a = (args ?? {}) as { input?: string | number };
+    return jsonResult(convert(a.input as string | number));
   } catch (err) {
     return errorResult('convert failed: ' + (err as Error).message);
   }
